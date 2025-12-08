@@ -13,6 +13,7 @@ class WillyWeatherRadarCard extends LitElement {
     this._timestamps = [];
     this._loading = false;
     this._currentMapType = null;
+    this._frameCache = []; // Cache for preloaded radar frames
   }
 
   static getStubConfig() {
@@ -206,14 +207,14 @@ class WillyWeatherRadarCard extends LitElement {
         console.log('Config changed, map exists - checking changes');
   
         let needsReload = false;
-  
-        // Check if zoom changed
+
+        // Check if zoom changed (no reload needed - national images are the same at all zoom levels)
         if (oldConfig.zoom !== this.config.zoom) {
           console.log('Zoom changed:', oldConfig.zoom, '->', this.config.zoom);
           this._map.setZoom(this.config.zoom);
-          needsReload = true;
+          // needsReload = false; - national images don't change with zoom
         }
-  
+
         // Check if frames changed
         if (oldConfig.frames !== this.config.frames) {
           console.log('Frames changed:', oldConfig.frames, '->', this.config.frames);
@@ -399,25 +400,9 @@ class WillyWeatherRadarCard extends LitElement {
       }).addTo(this._map);
   
       setTimeout(() => this._map?.invalidateSize(), 200);
-      
-      // Reload timestamps when zoom changes
-      this._map.on('zoomend', () => {
-        this._loadTimestamps();
-      });
-      
-      this._map.on('moveend', () => {
-        const currentCenter = this._map.getCenter();
-        const lockedCenter = this._lockedCenter || this._lastCenter;
-        
-        if (lockedCenter) {
-          const distance = currentCenter.distanceTo(lockedCenter);
-          if (distance > 50000) {
-            console.log('Map moved significantly, reloading timestamps');
-            this._loadTimestamps();
-          }
-        }
-      });
-      
+
+      // National radar images don't change with zoom/pan, so no need to reload on map interaction
+
       console.log('Map tiles and markers added');
     } else {
       console.log('Skipping tile/marker setup - map already configured');
@@ -524,11 +509,21 @@ class WillyWeatherRadarCard extends LitElement {
         }
       });
     }
-    
+
     // Clear stored references
     this._overlay = null;
-    
-    // Clean up blob URLs
+
+    // Clean up cached frame blob URLs
+    if (this._frameCache && this._frameCache.length > 0) {
+      this._frameCache.forEach(frame => {
+        if (frame && frame.imageUrl) {
+          URL.revokeObjectURL(frame.imageUrl);
+        }
+      });
+      this._frameCache = [];
+    }
+
+    // Clean up old single image URL (legacy)
     if (this._lastImageUrl) {
       URL.revokeObjectURL(this._lastImageUrl);
       this._lastImageUrl = null;
@@ -563,9 +558,12 @@ class WillyWeatherRadarCard extends LitElement {
       const allTimestamps = await response.json();
       this._timestamps = allTimestamps.slice(-this.config.frames);
       this._currentFrame = 0;
-      
+
       this._clearAllOverlays();
-      await this._updateRadar();
+
+      // Preload all frames before starting animation
+      await this._preloadAllFrames();
+
       this._startAnimation();
       
     } catch (error) {
@@ -579,89 +577,102 @@ class WillyWeatherRadarCard extends LitElement {
       this._loading = false;
     }
   }
-  
+
+  async _preloadAllFrames() {
+    if (!this._map || this._timestamps.length === 0) return;
+
+    console.log('Preloading all radar frames...');
+    this._frameCache = [];
+
+    const center = this._lockedCenter || this._map.getCenter();
+    const zoom = this._lockedZoom || this._map.getZoom();
+
+    // Fetch all frames in parallel for maximum speed
+    const framePromises = this._timestamps.map(async (timestamp, index) => {
+      try {
+        const timestampParam = `&timestamp=${encodeURIComponent(timestamp)}`;
+        const url = this._getAddonUrl(`/api/radar?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`);
+
+        console.log(`Preloading frame ${index + 1}/${this._timestamps.length}: ${timestamp}`);
+
+        const response = await fetch(url);
+        if (!response.ok) {
+          console.error(`Failed to preload frame ${index}:`, response.status);
+          return null;
+        }
+
+        const south = parseFloat(response.headers.get('X-Radar-Bounds-South'));
+        const west = parseFloat(response.headers.get('X-Radar-Bounds-West'));
+        const north = parseFloat(response.headers.get('X-Radar-Bounds-North'));
+        const east = parseFloat(response.headers.get('X-Radar-Bounds-East'));
+
+        if (isNaN(south) || isNaN(west) || isNaN(north) || isNaN(east)) {
+          console.error(`Invalid bounds for frame ${index}`);
+          return null;
+        }
+
+        const bounds = L.latLngBounds(
+          L.latLng(south, west),
+          L.latLng(north, east)
+        );
+
+        const blob = await response.blob();
+        const imageUrl = URL.createObjectURL(blob);
+
+        return { imageUrl, bounds, timestamp };
+      } catch (error) {
+        console.error(`Error preloading frame ${index}:`, error);
+        return null;
+      }
+    });
+
+    // Wait for all frames to load
+    const frames = await Promise.all(framePromises);
+    this._frameCache = frames.filter(frame => frame !== null);
+
+    console.log(`Preloaded ${this._frameCache.length}/${this._timestamps.length} frames successfully`);
+
+    // Display the first frame
+    if (this._frameCache.length > 0) {
+      this._updateRadar();
+    }
+  }
+
   async _updateRadar() {
-    if (!this._map) return;
-  
+    if (!this._map || this._frameCache.length === 0) return;
+
     try {
-      // Cancel previous radar fetch
-      if (this._radarAbortController) {
-        this._radarAbortController.abort();
-      }
-      this._radarAbortController = new AbortController();
-      
-      // DON'T remove old overlay yet - wait until new one is ready
-      
-      const center = this._lockedCenter || this._map.getCenter();
-      const zoom = this._lockedZoom || this._map.getZoom();
-      const timestamp = this._timestamps[this._currentFrame];
-      
-      if (!timestamp) {
-        console.log('No timestamp available for current frame');
+      // Get the cached frame data
+      const cachedFrame = this._frameCache[this._currentFrame];
+
+      if (!cachedFrame) {
+        console.log('No cached frame available for current frame');
         return;
       }
-  
-      const timestampParam = `&timestamp=${encodeURIComponent(timestamp)}`;
-      const url = this._getAddonUrl(`/api/radar?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`);
-  
-      console.log(`Fetching radar: frame=${this._currentFrame}, timestamp=${timestamp}`);
-  
-      const response = await fetch(url, {
-        signal: this._radarAbortController.signal,
-      });
-      
-      if (!response.ok) {
-        console.error('Failed to fetch radar:', response.status);
-        return;
-      }
-  
-      const south = parseFloat(response.headers.get('X-Radar-Bounds-South'));
-      const west = parseFloat(response.headers.get('X-Radar-Bounds-West'));
-      const north = parseFloat(response.headers.get('X-Radar-Bounds-North'));
-      const east = parseFloat(response.headers.get('X-Radar-Bounds-East'));
-  
-      if (isNaN(south) || isNaN(west) || isNaN(north) || isNaN(east)) {
-        console.error('Invalid bounds from addon');
-        return;
-      }
-  
-      const bounds = L.latLngBounds(
-        L.latLng(south, west),
-        L.latLng(north, east)
-      );
-  
-      const blob = await response.blob();
-      const imageUrl = URL.createObjectURL(blob);
-  
-      // Create new overlay FIRST
-      const newOverlay = L.imageOverlay(imageUrl, bounds, {
+
+      console.log(`Displaying cached frame ${this._currentFrame + 1}/${this._frameCache.length}: ${cachedFrame.timestamp}`);
+
+      // Create new overlay from cached data
+      const newOverlay = L.imageOverlay(cachedFrame.imageUrl, cachedFrame.bounds, {
         opacity: 0.7,
         interactive: false
       });
-      
+
       // Add new overlay to map
       newOverlay.addTo(this._map);
-  
-      // NOW remove old overlay (new one is already visible)
+
+      // Remove old overlay (new one is already visible)
       if (this._overlay) {
         this._map.removeLayer(this._overlay);
       }
-      if (this._lastImageUrl) {
-        URL.revokeObjectURL(this._lastImageUrl);
-      }
-      
-      // Update references
+
+      // Update reference (don't revoke blob URL - we need it for future frames)
       this._overlay = newOverlay;
-      this._lastImageUrl = imageUrl;
-  
-      console.log('Radar overlay added successfully');
-  
+
+      console.log('Cached radar overlay displayed successfully');
+
     } catch (error) {
-      if (error.name === 'AbortError') {
-        console.log('Radar fetch cancelled');
-        return;
-      }
-      console.error('Error updating radar:', error);
+      console.error('Error updating radar from cache:', error);
     }
   }
   
@@ -876,4 +887,4 @@ window.customCards.push({
   description: "Australian weather radar with auto-animation"
 });
 
-console.info("%c WILLYWEATHER-RADAR-CARD %c 1.1.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
+console.info("%c WILLYWEATHER-RADAR-CARD %c 1.2.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
