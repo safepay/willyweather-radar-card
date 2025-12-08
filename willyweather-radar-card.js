@@ -500,6 +500,18 @@ class WillyWeatherRadarCard extends LitElement {
     return zoomRadius > 160 ? 'radar' : 'regional-radar';
   }
 
+  _clearFrameCache() {
+    // Clean up cached frame blob URLs without removing visible overlay
+    if (this._frameCache && this._frameCache.length > 0) {
+      this._frameCache.forEach(frame => {
+        if (frame && frame.imageUrl) {
+          URL.revokeObjectURL(frame.imageUrl);
+        }
+      });
+      this._frameCache = [];
+    }
+  }
+
   _clearAllOverlays() {
     // Remove ALL image overlays from the map
     if (this._map) {
@@ -514,14 +526,7 @@ class WillyWeatherRadarCard extends LitElement {
     this._overlay = null;
 
     // Clean up cached frame blob URLs
-    if (this._frameCache && this._frameCache.length > 0) {
-      this._frameCache.forEach(frame => {
-        if (frame && frame.imageUrl) {
-          URL.revokeObjectURL(frame.imageUrl);
-        }
-      });
-      this._frameCache = [];
-    }
+    this._clearFrameCache();
 
     // Clean up old single image URL (legacy)
     if (this._lastImageUrl) {
@@ -559,9 +564,10 @@ class WillyWeatherRadarCard extends LitElement {
       this._timestamps = allTimestamps.slice(-this.config.frames);
       this._currentFrame = 0;
 
-      this._clearAllOverlays();
+      // Clear old cached frames but keep visible overlay for seamless transition
+      this._clearFrameCache();
 
-      // Preload all frames before starting animation
+      // Preload all frames - first frame will seamlessly replace the old overlay
       await this._preloadAllFrames();
 
       this._startAnimation();
@@ -586,6 +592,8 @@ class WillyWeatherRadarCard extends LitElement {
 
     const center = this._lockedCenter || this._map.getCenter();
     const zoom = this._lockedZoom || this._map.getZoom();
+
+    let firstFrameDisplayed = false;
 
     // Fetch all frames in parallel for maximum speed
     const framePromises = this._timestamps.map(async (timestamp, index) => {
@@ -619,7 +627,17 @@ class WillyWeatherRadarCard extends LitElement {
         const blob = await response.blob();
         const imageUrl = URL.createObjectURL(blob);
 
-        return { imageUrl, bounds, timestamp };
+        const frame = { imageUrl, bounds, timestamp, index };
+
+        // Display the first frame immediately when it's ready
+        if (index === 0 && !firstFrameDisplayed) {
+          firstFrameDisplayed = true;
+          this._frameCache[0] = frame;
+          console.log('First frame ready - displaying immediately');
+          await this._updateRadar();
+        }
+
+        return frame;
       } catch (error) {
         console.error(`Error preloading frame ${index}:`, error);
         return null;
@@ -628,14 +646,14 @@ class WillyWeatherRadarCard extends LitElement {
 
     // Wait for all frames to load
     const frames = await Promise.all(framePromises);
-    this._frameCache = frames.filter(frame => frame !== null);
+
+    // Sort frames by index and filter out nulls
+    this._frameCache = frames
+      .filter(frame => frame !== null)
+      .sort((a, b) => a.index - b.index)
+      .map(({ imageUrl, bounds, timestamp }) => ({ imageUrl, bounds, timestamp }));
 
     console.log(`Preloaded ${this._frameCache.length}/${this._timestamps.length} frames successfully`);
-
-    // Display the first frame
-    if (this._frameCache.length > 0) {
-      this._updateRadar();
-    }
   }
 
   async _updateRadar() {
@@ -658,11 +676,22 @@ class WillyWeatherRadarCard extends LitElement {
         interactive: false
       });
 
-      // Add new overlay to map
+      // Wait for image to load before showing it
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = resolve; // Resolve even on error to prevent hanging
+        img.src = cachedFrame.imageUrl;
+      });
+
+      // Add new overlay to map FIRST
       newOverlay.addTo(this._map);
 
-      // Remove old overlay (new one is already visible)
-      if (this._overlay) {
+      // Small delay to ensure new overlay is rendered before removing old one
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      // NOW remove old overlay (new one is fully visible)
+      if (this._overlay && this._overlay !== newOverlay) {
         this._map.removeLayer(this._overlay);
       }
 
