@@ -22,6 +22,8 @@ class WillyWeatherRadarCard extends LitElement {
     this._currentFrame = 0;
     this._timestamps = [];
     this._loading = false;
+    this._error = null;
+    this._hasLoaded = false;
     this._currentMapType = null;
     this._frameCache = []; // Cache for preloaded radar frames
   }
@@ -58,6 +60,8 @@ class WillyWeatherRadarCard extends LitElement {
       _currentFrame: { type: Number, state: true },
       _timestamps: { type: Array, state: true },
       _loading: { type: Boolean, state: true },
+      _error: { type: String, state: true },
+      _hasLoaded: { type: Boolean, state: true },
       _isVisible: { type: Boolean, state: true }
     };
   }
@@ -167,6 +171,27 @@ class WillyWeatherRadarCard extends LitElement {
         z-index: 1001;
       }
 
+      .message {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        max-width: 80%;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.97);
+        color: var(--primary-text-color, #212121);
+        padding: 14px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        line-height: 1.4;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        z-index: 1002;
+      }
+
+      .message.error {
+        border-left: 4px solid var(--error-color, #db4437);
+      }
+
       .home-marker {
         width: 18px;
         height: 18px;
@@ -185,9 +210,15 @@ class WillyWeatherRadarCard extends LitElement {
         <div class="card-content">
           <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
           <div id="map"></div>
-          
+
           ${this._loading ? html`<div class="loading">Loading...</div>` : ''}
-          
+
+          ${this._error
+            ? html`<div class="message error">${this._error}</div>`
+            : (this._hasLoaded && !this._loading && this._timestamps.length === 0
+                ? html`<div class="message">No radar data available for this location right now.</div>`
+                : '')}
+
           ${this._timestamps.length > 0 ? html`
             <div class="timestamp">
               ${this._formatTimestamp(this._timestamps[this._currentFrame])}
@@ -323,6 +354,7 @@ class WillyWeatherRadarCard extends LitElement {
       }
     } catch (error) {
       console.error('Error in _initialize:', error);
+      this._error = "Couldn't load the map. Check the dashboard's internet access.";
       this._loading = false;
     }
   }
@@ -514,7 +546,8 @@ class WillyWeatherRadarCard extends LitElement {
       
       this._stopAnimation();
       this._loading = true;
-  
+      this._error = null;
+
       this._lockedCenter = this._map.getCenter();
       this._lockedZoom = this._map.getZoom();
 
@@ -522,9 +555,13 @@ class WillyWeatherRadarCard extends LitElement {
       const response = await this._authFetch(url, {
         signal: this._abortController.signal
       });
-      
-      if (!response.ok) throw new Error('Failed to load timestamps');
-  
+
+      if (!response.ok) {
+        const err = new Error(`Timestamps request failed (${response.status})`);
+        err.status = response.status;
+        throw err;
+      }
+
       const allTimestamps = await response.json();
       this._timestamps = allTimestamps.slice(-this.config.frames);
       this._currentFrame = 0;
@@ -536,16 +573,30 @@ class WillyWeatherRadarCard extends LitElement {
       await this._preloadAllFrames();
 
       this._startAnimation();
-      
+      this._hasLoaded = true;
+
     } catch (error) {
       if (error.name === 'AbortError') {
+        // Superseded by a newer load; let that load settle the state.
         return;
       }
       console.error('Error loading timestamps:', error);
+      this._error = this._statusMessage(error.status);
       this._timestamps = [];
+      this._hasLoaded = true;
     } finally {
       this._loading = false;
     }
+  }
+
+  _statusMessage(status) {
+    if (status === 503) {
+      return 'The WillyWeather Radar integration is not set up. Add it in Settings → Devices & Services.';
+    }
+    if (status === 502) {
+      return 'WillyWeather is unavailable right now, or the API key was rejected. Check the integration.';
+    }
+    return "Couldn't reach the WillyWeather Radar integration.";
   }
 
   async _preloadAllFrames() {

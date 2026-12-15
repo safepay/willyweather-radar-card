@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.0.0] - Unreleased
 
+### Added
+
+- The card now shows an in-card message when something goes wrong instead of a
+  silent blank map: a distinct message when the integration is not set up, when
+  WillyWeather is unavailable or the API key is rejected, when the map library
+  cannot load, and a "no radar data" message when a location has no coverage.
+
 ### Changed
 
 - **Rearchitected from an add-on + standalone card into a single HACS custom
