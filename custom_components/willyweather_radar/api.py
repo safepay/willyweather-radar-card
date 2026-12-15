@@ -1,7 +1,6 @@
 """WillyWeather API client, image processing and frame cache."""
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -87,7 +86,7 @@ class WillyWeatherAPI:
                 data = await resp.json()
         except WillyWeatherApiError:
             raise
-        except (aiohttp.ClientError, asyncio.TimeoutError, json.JSONDecodeError) as err:
+        except (TimeoutError, aiohttp.ClientError, json.JSONDecodeError) as err:
             raise WillyWeatherApiError(f"Failed to get map providers: {err}") from err
 
         if not isinstance(data, list):
@@ -107,7 +106,7 @@ class WillyWeatherAPI:
             async with self._session.get(url, timeout=_REQUEST_TIMEOUT) as resp:
                 resp.raise_for_status()
                 return await resp.read()
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+        except (TimeoutError, aiohttp.ClientError) as err:
             _LOGGER.error("Failed to download overlay %s: %s", url, err)
             return None
 
