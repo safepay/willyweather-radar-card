@@ -3,11 +3,9 @@
     "step": {
       "user": {
         "title": "WillyWeather Radar",
-        "description": "Enter your WillyWeather API key. The default location is used when the card is not given its own coordinates.",
+        "description": "Enter your WillyWeather API key. Map location, zoom, frame count and base map are set per card in the dashboard.",
         "data": {
-          "api_key": "API key",
-          "latitude": "Default latitude",
-          "longitude": "Default longitude"
+          "api_key": "API key"
         }
       }
     },
@@ -23,9 +21,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Radar Settings",
+        "title": "Image Quality & Cache",
         "data": {
-          "frames": "Animation frames",
           "upscale": "Upscale images",
           "smooth": "Smooth (blur) images",
           "scale_factor": "Upscale factor",

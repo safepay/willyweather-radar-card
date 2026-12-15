@@ -39,16 +39,23 @@ Add a card to any dashboard:
 type: custom:willyweather-radar-card
 ```
 
-### Options
+### Card options (what you see)
+
+Set per card in the dashboard — these control the view:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `zoom` | number | 8 | Initial zoom level (1–15) |
 | `frames` | number | 5 | Radar frames to animate (1–10) |
+| `base_map` | string | `esri` | Base map: `esri`, `esri_topo`, `esri_gray`, `satellite`, or `osm` |
 | `latitude` | number | home zone | Optional map centre latitude |
 | `longitude` | number | home zone | Optional map centre longitude |
 
-Image processing (upscale, blur) and cache duration are configured in the integration's **Configure** (options) dialog.
+The default base map is Esri (keyless, embed-friendly); `osm` is offered for networks that allow OpenStreetMap's tile servers.
+
+### Integration options (server-side)
+
+Set once in the integration's **Configure** dialog — these control how frames are fetched and processed, and apply to every card: image upscaling and smoothing (`upscale`, `smooth`, `scale_factor`, `blur_radius`) and server cache duration (`cache_duration`).
 
 ## How it works
 

@@ -1,5 +1,4 @@
 """Setup and HTTP view tests."""
-from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -32,7 +31,7 @@ async def _setup(
     aioclient_mock.get(OVERLAY_URL, content=b"PNGBYTES")
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={CONF_API_KEY: "TESTKEY", CONF_LATITUDE: -33.8, CONF_LONGITUDE: 151.2},
+        data={CONF_API_KEY: "TESTKEY"},
         options={CONF_UPSCALE: False, CONF_SMOOTH: False},
     )
     entry.add_to_hass(hass)

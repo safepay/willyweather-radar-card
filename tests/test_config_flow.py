@@ -3,7 +3,6 @@ from unittest.mock import patch
 
 import aiohttp
 from homeassistant import config_entries
-from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -13,7 +12,6 @@ from custom_components.willyweather_radar.const import (
     CONF_API_KEY,
     CONF_BLUR_RADIUS,
     CONF_CACHE_DURATION,
-    CONF_FRAMES,
     CONF_SCALE_FACTOR,
     CONF_SMOOTH,
     CONF_UPSCALE,
@@ -21,7 +19,7 @@ from custom_components.willyweather_radar.const import (
 )
 
 MAPS_URL = "https://api.willyweather.com.au/v2/TESTKEY/maps.json"
-USER_INPUT = {CONF_API_KEY: "TESTKEY", CONF_LATITUDE: -33.8, CONF_LONGITUDE: 151.2}
+USER_INPUT = {CONF_API_KEY: "TESTKEY"}
 
 
 async def _submit(hass: HomeAssistant, user_input: dict) -> dict:
@@ -43,7 +41,6 @@ async def test_user_flow_success(
         result = await _submit(hass, USER_INPUT)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_API_KEY] == "TESTKEY"
-    assert result["data"][CONF_LATITUDE] == -33.8
 
 
 async def test_user_flow_invalid_auth(
@@ -93,7 +90,6 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
 
     submitted = {
-        CONF_FRAMES: 3,
         CONF_UPSCALE: False,
         CONF_SMOOTH: False,
         CONF_SCALE_FACTOR: 2.0,
@@ -104,5 +100,5 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         result["flow_id"], submitted
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_FRAMES] == 3
     assert result["data"][CONF_UPSCALE] is False
+    assert result["data"][CONF_SCALE_FACTOR] == 2.0

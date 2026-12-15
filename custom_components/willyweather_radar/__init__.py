@@ -20,7 +20,6 @@ from .const import (
     CONF_API_KEY,
     CONF_BLUR_RADIUS,
     CONF_CACHE_DURATION,
-    CONF_FRAMES,
     CONF_SCALE_FACTOR,
     CONF_SMOOTH,
     CONF_UPSCALE,
@@ -28,7 +27,6 @@ from .const import (
     DATA_CACHE,
     DEFAULT_BLUR_RADIUS,
     DEFAULT_CACHE_DURATION,
-    DEFAULT_FRAMES,
     DEFAULT_SCALE_FACTOR,
     DEFAULT_SMOOTH,
     DEFAULT_UPSCALE,
@@ -46,7 +44,6 @@ _FRONTEND_READY = "frontend_ready"
 def _resolved_options(entry: ConfigEntry) -> dict[str, Any]:
     options = entry.options
     return {
-        CONF_FRAMES: options.get(CONF_FRAMES, DEFAULT_FRAMES),
         CONF_UPSCALE: options.get(CONF_UPSCALE, DEFAULT_UPSCALE),
         CONF_SMOOTH: options.get(CONF_SMOOTH, DEFAULT_SMOOTH),
         CONF_SCALE_FACTOR: options.get(CONF_SCALE_FACTOR, DEFAULT_SCALE_FACTOR),

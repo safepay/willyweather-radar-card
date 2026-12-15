@@ -4,6 +4,16 @@
 
 import { LitElement, html, css } from "https://unpkg.com/lit@3.1.0/index.js?module";
 
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+// Esri basemaps are keyless and allow embedding; OSM blocks most embedded use.
+const BASE_MAPS = {
+  esri: { url: `${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  esri_topo: { url: `${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  esri_gray: { url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 16 },
+  satellite: { url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  osm: { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "© OpenStreetMap contributors", subdomains: "abc", maxZoom: 19 },
+};
+
 class WillyWeatherRadarCard extends LitElement {
   constructor() {
     super();
@@ -19,7 +29,8 @@ class WillyWeatherRadarCard extends LitElement {
   static getStubConfig() {
     return {
       zoom: 8,
-      frames: 5,  // Changed from 7 to 5
+      frames: 5,
+      base_map: 'esri',
       latitude: null,
       longitude: null
     };
@@ -62,6 +73,7 @@ class WillyWeatherRadarCard extends LitElement {
       ...config,  // Spread first to get all values
       zoom: config.zoom || 8,  // Then apply defaults only if missing
       frames: config.frames || 5,
+      base_map: config.base_map || 'esri',
       latitude: config.latitude !== undefined ? config.latitude : null,
       longitude: config.longitude !== undefined ? config.longitude : null
     };
@@ -156,9 +168,13 @@ class WillyWeatherRadarCard extends LitElement {
       }
 
       .home-marker {
-        color: #1976D2;
-        font-size: 24px;
-        text-shadow: 0 0 3px white, 0 0 6px white;
+        width: 18px;
+        height: 18px;
+        border-radius: 50% 50% 50% 0;
+        background: var(--primary-color, #03a9f4);
+        border: 2px solid #fff;
+        transform: rotate(-45deg);
+        box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
       }
     `;
   }
@@ -380,17 +396,17 @@ class WillyWeatherRadarCard extends LitElement {
   
     // Only add tiles and markers if we actually created a new map
     if (this._map && !this._map._container._leaflet_map) {
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap',
-        maxZoom: 19
-      }).addTo(this._map);
+      const base = BASE_MAPS[this.config.base_map] || BASE_MAPS.esri;
+      const tileOpts = { attribution: base.attribution, maxZoom: base.maxZoom };
+      if (base.subdomains) tileOpts.subdomains = base.subdomains;
+      L.tileLayer(base.url, tileOpts).addTo(this._map);
   
       // Add home marker
       const homeIcon = L.divIcon({
-        html: '<div class="home-marker">🏠</div>',
-        className: 'home-marker-container',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        html: '<div class="home-marker"></div>',
+        className: '',
+        iconSize: [18, 18],
+        iconAnchor: [9, 18]
       });
   
       this._homeMarker = L.marker([lat, lng], { 
@@ -810,7 +826,8 @@ class WillyWeatherRadarCardEditor extends LitElement {
         margin-bottom: 8px;
       }
 
-      ha-textfield {
+      ha-textfield,
+      ha-select {
         width: 100%;
       }
     `;
@@ -847,7 +864,26 @@ class WillyWeatherRadarCardEditor extends LitElement {
           .configValue=${"frames"}
         ></ha-textfield>
       </div>
-      
+
+      <div class="option">
+        <label>Base Map</label>
+        <div class="description">Background map style</div>
+        <ha-select
+          naturalMenuWidth
+          fixedMenuPosition
+          .value=${this.config.base_map || 'esri'}
+          .configValue=${"base_map"}
+          @selected=${this._valueChanged}
+          @closed=${(e) => e.stopPropagation()}
+        >
+          <mwc-list-item value="esri">Streets (Esri)</mwc-list-item>
+          <mwc-list-item value="esri_topo">Topographic (Esri)</mwc-list-item>
+          <mwc-list-item value="esri_gray">Light Gray (Esri)</mwc-list-item>
+          <mwc-list-item value="satellite">Satellite (Esri)</mwc-list-item>
+          <mwc-list-item value="osm">OpenStreetMap</mwc-list-item>
+        </ha-select>
+      </div>
+
       <div class="option">
         <label>Latitude (Optional)</label>
         <div class="description">Leave empty to use Home location</div>

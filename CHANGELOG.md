@@ -18,6 +18,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The card is auto-registered by the integration; no manual Lovelace resource
   step is required. Its URL is version-stamped so a release never serves a
   stale cached card (HACS does not cache-bust integration-served frontends).
+- Base map now defaults to Esri (keyless, embed-friendly) instead of
+  OpenStreetMap, whose tile servers block embedded use. A `base_map` card option
+  selects Esri street/topo/gray/satellite or `osm`.
+- Home marker restyled to match the BOM radar card (teardrop pin).
+- **Settings split clarified.** The integration now collects only the API key
+  and server-side image/cache settings; the card holds the view settings (zoom,
+  frames, base map, location). The duplicated/unused `frames` and default
+  latitude/longitude were removed from the integration.
 
 ### Removed
 

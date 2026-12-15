@@ -13,14 +13,12 @@ HISTORY_LIMIT: Final = 60
 
 CONF_API_KEY: Final = "api_key"
 
-CONF_FRAMES: Final = "frames"
 CONF_UPSCALE: Final = "upscale"
 CONF_SMOOTH: Final = "smooth"
 CONF_SCALE_FACTOR: Final = "scale_factor"
 CONF_BLUR_RADIUS: Final = "blur_radius"
 CONF_CACHE_DURATION: Final = "cache_duration"
 
-DEFAULT_FRAMES: Final = 5
 DEFAULT_UPSCALE: Final = True
 DEFAULT_SMOOTH: Final = True
 DEFAULT_SCALE_FACTOR: Final = 1.5

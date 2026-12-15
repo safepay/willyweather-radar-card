@@ -10,7 +10,6 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -19,13 +18,11 @@ from .const import (
     CONF_API_KEY,
     CONF_BLUR_RADIUS,
     CONF_CACHE_DURATION,
-    CONF_FRAMES,
     CONF_SCALE_FACTOR,
     CONF_SMOOTH,
     CONF_UPSCALE,
     DEFAULT_BLUR_RADIUS,
     DEFAULT_CACHE_DURATION,
-    DEFAULT_FRAMES,
     DEFAULT_SCALE_FACTOR,
     DEFAULT_SMOOTH,
     DEFAULT_UPSCALE,
@@ -40,7 +37,7 @@ async def _validate_key(hass, api_key: str, lat: float, lng: float) -> None:
 
 
 class WillyWeatherRadarConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle the initial setup."""
+    """Handle the initial setup (API key only)."""
 
     VERSION = 1
 
@@ -51,14 +48,14 @@ class WillyWeatherRadarConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="single_instance_allowed")
 
         errors: dict[str, str] = {}
-        home_lat = self.hass.config.latitude
-        home_lng = self.hass.config.longitude
-
         if user_input is not None:
-            lat = user_input.get(CONF_LATITUDE) or home_lat
-            lng = user_input.get(CONF_LONGITUDE) or home_lng
             try:
-                await _validate_key(self.hass, user_input[CONF_API_KEY], lat, lng)
+                await _validate_key(
+                    self.hass,
+                    user_input[CONF_API_KEY],
+                    self.hass.config.latitude,
+                    self.hass.config.longitude,
+                )
             except WillyWeatherApiError as err:
                 if err.maps_forbidden:
                     errors["base"] = "maps_not_authorised"
@@ -69,22 +66,13 @@ class WillyWeatherRadarConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 return self.async_create_entry(
                     title="WillyWeather Radar",
-                    data={
-                        CONF_API_KEY: user_input[CONF_API_KEY],
-                        CONF_LATITUDE: lat,
-                        CONF_LONGITUDE: lng,
-                    },
+                    data={CONF_API_KEY: user_input[CONF_API_KEY]},
                 )
 
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_API_KEY): str,
-                vol.Optional(CONF_LATITUDE, default=home_lat): vol.Coerce(float),
-                vol.Optional(CONF_LONGITUDE, default=home_lng): vol.Coerce(float),
-            }
-        )
         return self.async_show_form(
-            step_id="user", data_schema=schema, errors=errors
+            step_id="user",
+            data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
+            errors=errors,
         )
 
     @staticmethod
@@ -94,7 +82,7 @@ class WillyWeatherRadarConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WillyWeatherRadarOptionsFlow(OptionsFlow):
-    """Edit processing and animation settings after setup."""
+    """Edit server-side image processing and caching after setup."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -105,10 +93,6 @@ class WillyWeatherRadarOptionsFlow(OptionsFlow):
         options = self.config_entry.options
         schema = vol.Schema(
             {
-                vol.Optional(
-                    CONF_FRAMES,
-                    default=options.get(CONF_FRAMES, DEFAULT_FRAMES),
-                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=10)),
                 vol.Optional(
                     CONF_UPSCALE,
                     default=options.get(CONF_UPSCALE, DEFAULT_UPSCALE),
