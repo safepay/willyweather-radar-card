@@ -31,6 +31,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The hardcoded add-on host/port.
 
+### Fixed
+
+- Radar timestamps now display in the viewer's own timezone instead of always
+  showing Melbourne time, which was wrong for users elsewhere in Australia.
+- The card registers idempotently, so the version-stamped URL re-evaluating the
+  module in one frontend session no longer throws "already defined".
+- Leaflet is loaded through a single shared promise, so multiple cards on a page
+  no longer inject duplicate `<script>` tags.
+- Removed verbose `console.log` debug output and dead code from the card.
+
 ### Migration
 
 - The HACS category changed from a Frontend card to an Integration, so existing

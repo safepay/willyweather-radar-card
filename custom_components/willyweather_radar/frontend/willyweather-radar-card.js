@@ -216,31 +216,25 @@ class WillyWeatherRadarCard extends LitElement {
   
       if (!this._map) {
         // Map doesn't exist - initialize it
-        console.log('Config changed, no map - initializing');
         await this._initialize();
       } else if (oldConfig) {
         // Map exists - check what changed
-        console.log('Config changed, map exists - checking changes');
-  
         let needsReload = false;
 
         // Check if zoom changed (no reload needed - national images are the same at all zoom levels)
         if (oldConfig.zoom !== this.config.zoom) {
-          console.log('Zoom changed:', oldConfig.zoom, '->', this.config.zoom);
           this._map.setZoom(this.config.zoom);
-          // needsReload = false; - national images don't change with zoom
+          // national images don't change with zoom
         }
 
         // Check if frames changed
         if (oldConfig.frames !== this.config.frames) {
-          console.log('Frames changed:', oldConfig.frames, '->', this.config.frames);
           needsReload = true;
         }
-  
+
         // Check if lat/lng changed
         if (oldConfig.latitude !== this.config.latitude ||
             oldConfig.longitude !== this.config.longitude) {
-          console.log('Location changed');
           const lat = this.config.latitude || this.hass?.states['zone.home']?.attributes?.latitude || -33.8688;
           const lng = this.config.longitude || this.hass?.states['zone.home']?.attributes?.longitude || 151.2093;
           this._map.setView([lat, lng]);
@@ -255,7 +249,6 @@ class WillyWeatherRadarCard extends LitElement {
   
         // Reload timestamps if anything changed
         if (needsReload) {
-          console.log('Config changed - reloading timestamps');
           // Give the map time to update
           await new Promise(resolve => setTimeout(resolve, 100));
           await this._loadTimestamps();
@@ -282,18 +275,12 @@ class WillyWeatherRadarCard extends LitElement {
                            this._map.getContainer() !== mapElement;
   
       if (mapNeedsInit) {
-        console.log('Map needs initialization:', 
-          !this._map ? 'no map object' : 
-          !this._map.getContainer() ? 'no container' : 
-          'container mismatch');
-  
         // Clean up old map completely
         if (this._map) {
           try {
             this._map.remove();
-            console.log('Removed old map');
           } catch (e) {
-            console.log('Error removing old map:', e);
+            console.error('Error removing old map:', e);
           }
           this._map = null;
         }
@@ -312,7 +299,6 @@ class WillyWeatherRadarCard extends LitElement {
         // Clean the element
         if (mapElement._leaflet_id) {
           delete mapElement._leaflet_id;
-          console.log('Cleared Leaflet ID from element');
         }
   
         // Initialize fresh
@@ -328,15 +314,12 @@ class WillyWeatherRadarCard extends LitElement {
         setTimeout(() => {
           if (this._map) {
             this._map.invalidateSize();
-            console.log('Map size invalidated');
           }
         }, 300);
-  
+
         await this._startAutoUpdate();
         this._setupVisibilityObserver();
         this._setupPageVisibility();
-      } else {
-        console.log('Map already properly initialized and attached');
       }
     } catch (error) {
       console.error('Error in _initialize:', error);
@@ -345,15 +328,19 @@ class WillyWeatherRadarCard extends LitElement {
   }
   
   async _loadLeaflet() {
-    if (window.L) return;
+    if (window.L) return window.L;
+    // Share one load across every card instance on the page; otherwise two cards
+    // initialising together each inject their own <script> tag.
+    if (window.__wwRadarLeafletPromise) return window.__wwRadarLeafletPromise;
 
-    return new Promise((resolve, reject) => {
+    window.__wwRadarLeafletPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.onload = resolve;
-      script.onerror = reject;
+      script.onload = () => resolve(window.L);
+      script.onerror = () => reject(new Error('Failed to load Leaflet from CDN'));
       document.head.appendChild(script);
     });
+    return window.__wwRadarLeafletPromise;
   }
 
   _initMap() {
@@ -367,27 +354,15 @@ class WillyWeatherRadarCard extends LitElement {
     const homeZone = this.hass?.states['zone.home'];
     const lat = this.config.latitude || homeZone?.attributes?.latitude || -33.8688;
     const lng = this.config.longitude || homeZone?.attributes?.longitude || 151.2093;
-  
-    console.log('Creating Leaflet map at', lat, lng, 'zoom', this.config.zoom);
-  
+
     try {
       this._map = L.map(mapElement, {
         zoomControl: true,
         attributionControl: true
       }).setView([lat, lng], this.config.zoom);
-      
-      console.log('Leaflet map created successfully');
     } catch (e) {
       if (e.message && e.message.includes('already initialized')) {
-        console.warn('Map container already initialized, attempting to reuse');
-        // Try to find existing map instance from Leaflet's internal registry
-        if (window.L && window.L.DomUtil && mapElement._leaflet_id) {
-          const mapId = mapElement._leaflet_id;
-          // Try to get map from Leaflet's internal map registry
-          // This is a hack but sometimes necessary
-          console.log('Attempting to recover map from Leaflet registry, id:', mapId);
-        }
-        // Don't return - continue setup even if map exists
+        // Container was left initialised by a previous mount; continue setup.
       } else {
         console.error('Error creating Leaflet map:', e);
         throw e;
@@ -418,10 +393,6 @@ class WillyWeatherRadarCard extends LitElement {
       setTimeout(() => this._map?.invalidateSize(), 200);
 
       // National radar images don't change with zoom/pan, so no need to reload on map interaction
-
-      console.log('Map tiles and markers added');
-    } else {
-      console.log('Skipping tile/marker setup - map already configured');
     }
   }
   
@@ -442,11 +413,8 @@ class WillyWeatherRadarCard extends LitElement {
 
     // Only start if card is visible
     if (!this._isVisible) {
-      console.log('Skipping animation start - card not visible');
       return;
     }
-
-    console.log('Starting animation');
 
     // Start new animation
     this._animationInterval = setInterval(() => {
@@ -461,7 +429,6 @@ class WillyWeatherRadarCard extends LitElement {
     if (this._animationInterval) {
       clearInterval(this._animationInterval);
       this._animationInterval = null;
-      console.log('Animation stopped');
     }
   }
 
@@ -472,14 +439,12 @@ class WillyWeatherRadarCard extends LitElement {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             // Card is visible - resume animation
-            console.log('Card visible - resuming animation');
             this._isVisible = true;
             if (this._timestamps.length > 0 && !this._animationInterval) {
               this._startAnimation();
             }
           } else {
             // Card is hidden - pause animation
-            console.log('Card hidden - pausing animation');
             this._isVisible = false;
             this._stopAnimation();
           }
@@ -499,21 +464,13 @@ class WillyWeatherRadarCard extends LitElement {
     // Pause animation when browser tab is hidden
     this._handleVisibilityChange = () => {
       if (document.hidden) {
-        console.log('Tab hidden - pausing animation');
         this._stopAnimation();
       } else if (this._isVisible) {
-        console.log('Tab visible - resuming animation');
         this._startAnimation();
       }
     };
 
     document.addEventListener('visibilitychange', this._handleVisibilityChange);
-  }
-
-  _getMapType(zoom) {
-    // MUST MATCH SERVER LOGIC EXACTLY
-    const zoomRadius = 5000 / Math.pow(2, zoom - 5);
-    return zoomRadius > 160 ? 'radar' : 'regional-radar';
   }
 
   _clearFrameCache() {
@@ -543,12 +500,6 @@ class WillyWeatherRadarCard extends LitElement {
 
     // Clean up cached frame blob URLs
     this._clearFrameCache();
-
-    // Clean up old single image URL (legacy)
-    if (this._lastImageUrl) {
-      URL.revokeObjectURL(this._lastImageUrl);
-      this._lastImageUrl = null;
-    }
   }
 
   async _loadTimestamps() {
@@ -566,9 +517,7 @@ class WillyWeatherRadarCard extends LitElement {
   
       this._lockedCenter = this._map.getCenter();
       this._lockedZoom = this._map.getZoom();
-  
-      console.log(`Loading timestamps: center=(${this._lockedCenter.lat.toFixed(4)}, ${this._lockedCenter.lng.toFixed(4)}), zoom=${this._lockedZoom}`);
-  
+
       const url = `/api/willyweather_radar/timestamps?lat=${this._lockedCenter.lat}&lng=${this._lockedCenter.lng}&zoom=${this._lockedZoom}&limit=${this.config.frames}`;
       const response = await this._authFetch(url, {
         signal: this._abortController.signal
@@ -590,7 +539,6 @@ class WillyWeatherRadarCard extends LitElement {
       
     } catch (error) {
       if (error.name === 'AbortError') {
-        console.log('Request cancelled');
         return;
       }
       console.error('Error loading timestamps:', error);
@@ -603,7 +551,6 @@ class WillyWeatherRadarCard extends LitElement {
   async _preloadAllFrames() {
     if (!this._map || this._timestamps.length === 0) return;
 
-    console.log('Preloading all radar frames...');
     this._frameCache = [];
 
     const center = this._lockedCenter || this._map.getCenter();
@@ -647,7 +594,6 @@ class WillyWeatherRadarCard extends LitElement {
         if (index === 0 && !firstFrameDisplayed) {
           firstFrameDisplayed = true;
           this._frameCache[0] = frame;
-          console.log('First frame ready - displaying immediately');
           await this._updateRadar();
         }
 
@@ -666,8 +612,6 @@ class WillyWeatherRadarCard extends LitElement {
       .filter(frame => frame !== null)
       .sort((a, b) => a.index - b.index)
       .map(({ imageUrl, bounds, timestamp }) => ({ imageUrl, bounds, timestamp }));
-
-    console.log(`Preloaded ${this._frameCache.length}/${this._timestamps.length} frames successfully`);
   }
 
   async _updateRadar() {
@@ -678,11 +622,8 @@ class WillyWeatherRadarCard extends LitElement {
       const cachedFrame = this._frameCache[this._currentFrame];
 
       if (!cachedFrame) {
-        console.log('No cached frame available for current frame');
         return;
       }
-
-      console.log(`Displaying cached frame ${this._currentFrame + 1}/${this._frameCache.length}: ${cachedFrame.timestamp}`);
 
       // Create new overlay from cached data
       const newOverlay = L.imageOverlay(cachedFrame.imageUrl, cachedFrame.bounds, {
@@ -712,8 +653,6 @@ class WillyWeatherRadarCard extends LitElement {
       // Update reference (don't revoke blob URL - we need it for future frames)
       this._overlay = newOverlay;
 
-      console.log('Cached radar overlay displayed successfully');
-
     } catch (error) {
       console.error('Error updating radar from cache:', error);
     }
@@ -734,18 +673,17 @@ class WillyWeatherRadarCard extends LitElement {
   _formatTimestamp(timestamp) {
     if (!timestamp) return '';
     
-    // Parse UTC timestamp from server
+    // Server timestamps are naive UTC; pin to UTC then render in the viewer's
+    // own timezone (no hardcoded zone - an HA dashboard is read where the user is).
     const date = new Date(timestamp + ' UTC');
-    
-    // Convert to local time and format
-    return date.toLocaleString('en-AU', { 
+
+    return date.toLocaleString('en-AU', {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
-      hour: '2-digit', 
+      hour: '2-digit',
       minute: '2-digit',
-      hour12: true,
-      timeZone: 'Australia/Melbourne'
+      hour12: true
     });
   }
 
@@ -756,10 +694,7 @@ class WillyWeatherRadarCard extends LitElement {
     if (this._abortController) {
       this._abortController.abort();
     }
-    if (this._radarAbortController) {
-      this._radarAbortController.abort();
-    }
-    
+
     // Clean up page visibility listener
     if (this._handleVisibilityChange) {
       document.removeEventListener('visibilitychange', this._handleVisibilityChange);
@@ -954,14 +889,23 @@ class WillyWeatherRadarCardEditor extends LitElement {
   }
 }
 
-customElements.define("willyweather-radar-card", WillyWeatherRadarCard);
-customElements.define("willyweather-radar-card-editor", WillyWeatherRadarCardEditor);
+// Register idempotently. The integration version-stamps the card URL to bust
+// the browser cache, so this module can be evaluated more than once in a single
+// frontend session; defining an already-registered element throws.
+if (!customElements.get("willyweather-radar-card")) {
+  customElements.define("willyweather-radar-card", WillyWeatherRadarCard);
+  if (!customElements.get("willyweather-radar-card-editor")) {
+    customElements.define("willyweather-radar-card-editor", WillyWeatherRadarCardEditor);
+  }
 
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "willyweather-radar-card",
-  name: "WillyWeather Radar Card",
-  description: "Australian weather radar with auto-animation"
-});
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((card) => card.type === "willyweather-radar-card")) {
+    window.customCards.push({
+      type: "willyweather-radar-card",
+      name: "WillyWeather Radar Card",
+      description: "Australian weather radar with auto-animation"
+    });
+  }
 
-console.info("%c WILLYWEATHER-RADAR-CARD %c 2.0.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
+  console.info("%c WILLYWEATHER-RADAR-CARD %c 2.0.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
+}
