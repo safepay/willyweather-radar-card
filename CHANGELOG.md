@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Playback controls.** A control bar below the map with a play/pause button
+  and a draggable timeline scrubber replaces the old non-interactive progress
+  dots. The animation still autoplays; pausing or scrubbing is now possible, and
+  a manual pause is kept even as the card scrolls off screen or the tab is
+  hidden.
 - The card now shows an in-card message when something goes wrong instead of a
   silent blank map: a distinct message when the integration is not set up, when
   WillyWeather is unavailable or the API key is rejected, when the map library

@@ -24,6 +24,7 @@ class WillyWeatherRadarCard extends LitElement {
     this._loading = false;
     this._error = null;
     this._hasLoaded = false;
+    this._userPaused = false;
     this._currentMapType = null;
     this._frameCache = []; // Cache for preloaded radar frames
   }
@@ -62,6 +63,7 @@ class WillyWeatherRadarCard extends LitElement {
       _loading: { type: Boolean, state: true },
       _error: { type: String, state: true },
       _hasLoaded: { type: Boolean, state: true },
+      _userPaused: { type: Boolean, state: true },
       _isVisible: { type: Boolean, state: true }
     };
   }
@@ -106,7 +108,16 @@ class WillyWeatherRadarCard extends LitElement {
       .card-content {
         flex: 1;
         padding: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        min-height: 0;
+      }
+
+      .map-wrap {
+        flex: 1 1 auto;
         position: relative;
+        min-height: 0;
         overflow: hidden;
       }
 
@@ -118,45 +129,42 @@ class WillyWeatherRadarCard extends LitElement {
         left: 0;
       }
 
-      .timestamp {
-        position: absolute;
-        bottom: 8px;
-        left: 8px;
-        background: rgba(255, 255, 255, 0.95);
-        padding: 4px 10px;
-        border-radius: 4px;
-        font-size: 12px;
-        font-weight: 500;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-        z-index: 1000;
-        pointer-events: none;
-      }
-
-      .progress-bar {
-        position: absolute;
-        bottom: 8px;
-        right: 8px;
-        background: rgba(255, 255, 255, 0.95);
-        padding: 8px 12px;
-        border-radius: 4px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-        z-index: 1000;
-        pointer-events: none;
+      .controls {
+        flex: 0 0 auto;
         display: flex;
-        gap: 4px;
         align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
       }
 
-      .progress-dot {
-        width: 8px;
-        height: 8px;
+      .play-btn {
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
-        background: rgba(0, 0, 0, 0.2);
-        transition: background 0.3s ease;
+        border: none;
+        cursor: pointer;
+        font-size: 13px;
+        color: var(--text-primary-color, #fff);
+        background: var(--primary-color, #1976D2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
 
-      .progress-dot.active {
-        background: #1976D2;
+      .scrubber {
+        flex: 1 1 auto;
+        cursor: pointer;
+        accent-color: var(--primary-color, #1976D2);
+      }
+
+      .time {
+        flex: 0 0 auto;
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        color: var(--primary-text-color);
       }
 
       .loading {
@@ -208,25 +216,37 @@ class WillyWeatherRadarCard extends LitElement {
     return html`
       <ha-card>
         <div class="card-content">
-          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-          <div id="map"></div>
+          <div class="map-wrap">
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+            <div id="map"></div>
 
-          ${this._loading ? html`<div class="loading">Loading...</div>` : ''}
+            ${this._loading ? html`<div class="loading">Loading...</div>` : ''}
 
-          ${this._error
-            ? html`<div class="message error">${this._error}</div>`
-            : (this._hasLoaded && !this._loading && this._timestamps.length === 0
-                ? html`<div class="message">No radar data available for this location right now.</div>`
-                : '')}
+            ${this._error
+              ? html`<div class="message error">${this._error}</div>`
+              : (this._hasLoaded && !this._loading && this._timestamps.length === 0
+                  ? html`<div class="message">No radar data available for this location right now.</div>`
+                  : '')}
+          </div>
 
           ${this._timestamps.length > 0 ? html`
-            <div class="timestamp">
-              ${this._formatTimestamp(this._timestamps[this._currentFrame])}
-            </div>
-            <div class="progress-bar">
-              ${this._timestamps.map((_, index) => html`
-                <div class="progress-dot ${index === this._currentFrame ? 'active' : ''}"></div>
-              `)}
+            <div class="controls">
+              <button
+                class="play-btn"
+                @click=${this._togglePlay}
+                aria-label=${this._userPaused ? 'Play' : 'Pause'}
+                title=${this._userPaused ? 'Play' : 'Pause'}
+              >${this._userPaused ? '▶' : '❚❚'}</button>
+              <input
+                class="scrubber"
+                type="range"
+                min="0"
+                max=${this._timestamps.length - 1}
+                .value=${this._currentFrame}
+                @input=${this._onScrub}
+                aria-label="Radar frame"
+              />
+              <span class="time">${this._formatTimestamp(this._timestamps[this._currentFrame])}</span>
             </div>
           ` : ''}
         </div>
@@ -443,18 +463,35 @@ class WillyWeatherRadarCard extends LitElement {
       this._animationInterval = null;
     }
 
-    // Only start if card is visible
-    if (!this._isVisible) {
+    // Only start if the card is on screen and the user has not paused.
+    if (!this._isVisible || this._userPaused) {
       return;
     }
 
     // Start new animation
     this._animationInterval = setInterval(() => {
-      if (this._timestamps.length > 0 && this._isVisible) {
+      if (this._timestamps.length > 0 && this._isVisible && !this._userPaused) {
         this._currentFrame = (this._currentFrame + 1) % Math.min(this.config.frames, this._timestamps.length);
         this._updateRadar();
       }
     }, 1500);
+  }
+
+  _togglePlay() {
+    this._userPaused = !this._userPaused;
+    if (this._userPaused) {
+      this._stopAnimation();
+    } else {
+      this._startAnimation();
+    }
+  }
+
+  _onScrub(event) {
+    // Scrubbing is a deliberate pause; the user drives the frame until they play.
+    this._userPaused = true;
+    this._stopAnimation();
+    this._currentFrame = Number(event.target.value);
+    this._updateRadar();
   }
 
   _stopAnimation() {
