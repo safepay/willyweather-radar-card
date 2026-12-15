@@ -1,9 +1,9 @@
-Australian weather radar card with auto-animation.
+Australian weather radar integration with a bundled Lovelace card.
 
 **Features:**
-- Auto-centers on your home location
-- Automatically cycles through latest 5 radar frames
-- Updates as you pan and zoom
-- Works with Sections layouts
+- Proxies the WillyWeather API from inside Home Assistant (API key stays server-side)
+- Works locally, over HTTPS, and via Nabu Casa remote
+- Auto-registers the card — no manual Lovelace resource step
+- Auto-centers on your home location and animates recent radar frames
 
-**Requires:** [WillyWeather Radar Add-on](https://github.com/safepay/willyweather-radar-addon)
+After install, add the integration from **Settings → Devices & Services** and enter your WillyWeather API key, then add `type: custom:willyweather-radar-card` to a dashboard.

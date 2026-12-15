@@ -1,5 +1,6 @@
 {
-  "name": "WillyWeather Radar Card",
+  "name": "WillyWeather Radar",
   "render_readme": true,
+  "homeassistant": "2024.11.0",
   "country": ["AU"]
 }

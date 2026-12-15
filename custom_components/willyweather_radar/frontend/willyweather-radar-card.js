@@ -553,9 +553,9 @@ class WillyWeatherRadarCard extends LitElement {
   
       console.log(`Loading timestamps: center=(${this._lockedCenter.lat.toFixed(4)}, ${this._lockedCenter.lng.toFixed(4)}), zoom=${this._lockedZoom}`);
   
-      const url = this._getAddonUrl(`/api/timestamps?lat=${this._lockedCenter.lat}&lng=${this._lockedCenter.lng}&zoom=${this._lockedZoom}`);
-      const response = await fetch(url, { 
-        signal: this._abortController.signal  // Add abort signal
+      const url = `/api/willyweather_radar/timestamps?lat=${this._lockedCenter.lat}&lng=${this._lockedCenter.lng}&zoom=${this._lockedZoom}&limit=${this.config.frames}`;
+      const response = await this._authFetch(url, {
+        signal: this._abortController.signal
       });
       
       if (!response.ok) throw new Error('Failed to load timestamps');
@@ -599,11 +599,9 @@ class WillyWeatherRadarCard extends LitElement {
     const framePromises = this._timestamps.map(async (timestamp, index) => {
       try {
         const timestampParam = `&timestamp=${encodeURIComponent(timestamp)}`;
-        const url = this._getAddonUrl(`/api/radar?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`);
+        const url = `/api/willyweather_radar/frame?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`;
 
-        console.log(`Preloading frame ${index + 1}/${this._timestamps.length}: ${timestamp}`);
-
-        const response = await fetch(url);
+        const response = await this._authFetch(url);
         if (!response.ok) {
           console.error(`Failed to preload frame ${index}:`, response.status);
           return null;
@@ -705,9 +703,16 @@ class WillyWeatherRadarCard extends LitElement {
     }
   }
   
-    _getAddonUrl(path) {
-    // Use direct port access
-    return `http://homeassistant.local:8099${path}`;
+  async _authFetch(path, options = {}) {
+    const auth = this.hass?.auth;
+    if (auth?.expired) {
+      await auth.refreshAccessToken();
+    }
+    const headers = { ...(options.headers || {}) };
+    if (auth?.accessToken) {
+      headers.authorization = `Bearer ${auth.accessToken}`;
+    }
+    return fetch(path, { ...options, headers });
   }
 
   _formatTimestamp(timestamp) {
@@ -916,4 +921,4 @@ window.customCards.push({
   description: "Australian weather radar with auto-animation"
 });
 
-console.info("%c WILLYWEATHER-RADAR-CARD %c 1.2.1 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
+console.info("%c WILLYWEATHER-RADAR-CARD %c 2.0.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");

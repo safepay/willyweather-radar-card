@@ -1,0 +1,21 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  validate-hacs:
+    runs-on: "ubuntu-latest"
+    name: Validate with HACS Action
+    steps:
+      - name: Checkout repository
+        uses: "actions/checkout@v7"
+
+      - name: HACS validation
+        uses: "hacs/action@main"
+        with:
+          category: "integration"
