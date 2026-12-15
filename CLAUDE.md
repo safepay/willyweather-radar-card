@@ -34,7 +34,7 @@ bundler, no transpile).
   and are called with `hass.async_add_executor_job` from `radar_view.py`.
 - **National radar only (Milestone 1).** `MAP_TYPE_NATIONAL = "radar"`; the
   `zoom` query param is accepted but ignored server-side. The regional zoom
-  pyramid is Milestone 2 (see `MIGRATION_PLAN.md`) — net-new, not a port.
+  pyramid is Milestone 2 (see `docs/MIGRATION_PLAN.md`) — net-new, not a port.
 - **Frames use authenticated fetch, not signed paths.** Keeping the
   fetch→blob→overlay pattern preserves the `X-Radar-Bounds-*` header mechanism.
 

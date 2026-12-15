@@ -2,7 +2,7 @@
 
 Home Assistant custom integration that displays animated Australian weather radar, with a bundled Lovelace card. The integration proxies the [WillyWeather](https://www.willyweather.com.au/) API from inside Home Assistant, so your API key stays server-side and the card works locally, over HTTPS, and via Nabu Casa remote.
 
-This repo replaces the previous two-part setup (a separate add-on plus a standalone card). See [MIGRATION_PLAN.md](MIGRATION_PLAN.md) for the full plan.
+This repo replaces the previous two-part setup (a separate add-on plus a standalone card). See [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) for the full plan.
 
 ## Features
 
