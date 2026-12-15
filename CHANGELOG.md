@@ -16,7 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`/api/willyweather_radar/timestamps` and `/frame`) instead of a hardcoded
   `http://homeassistant.local:8099`.
 - The card is auto-registered by the integration; no manual Lovelace resource
-  step is required.
+  step is required. Its URL is version-stamped so a release never serves a
+  stale cached card (HACS does not cache-bust integration-served frontends).
 
 ### Removed
 

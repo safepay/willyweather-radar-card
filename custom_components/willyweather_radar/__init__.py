@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.loader import async_get_integration
 
 from .api import FrameCache, WillyWeatherAPI
 from .const import (
@@ -60,9 +61,14 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
 
     card_path = os.path.join(os.path.dirname(__file__), "frontend", CARD_FILENAME)
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, card_path, cache_headers=False)]
+        [StaticPathConfig(CARD_URL, card_path, cache_headers=True)]
     )
-    add_extra_js_url(hass, CARD_URL)
+
+    # Cache-bust by version: HACS does not stamp the URL for an integration-category
+    # repo, and the card is injected here rather than as a HACS Lovelace resource.
+    integration = await async_get_integration(hass, DOMAIN)
+    version = str(integration.version) if integration.version else ""
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}" if version else CARD_URL)
 
     hass.http.register_view(RadarTimestampsView())
     hass.http.register_view(RadarFrameView())
