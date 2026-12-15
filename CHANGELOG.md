@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - Unreleased
+
+### Changed
+
+- **Rearchitected from an add-on + standalone card into a single HACS custom
+  integration with a bundled card.** The integration proxies the WillyWeather
+  API from inside Home Assistant, so the API key stays server-side and the card
+  works locally, over HTTPS, and via Nabu Casa remote.
+- The card now fetches radar through authenticated Home Assistant endpoints
+  (`/api/willyweather_radar/timestamps` and `/frame`) instead of a hardcoded
+  `http://homeassistant.local:8099`.
+- The card is auto-registered by the integration; no manual Lovelace resource
+  step is required. Its URL is version-stamped so a release never serves a
+  stale cached card (HACS does not cache-bust integration-served frontends).
+- Base map now defaults to Esri (keyless, embed-friendly) instead of
+  OpenStreetMap, whose tile servers block embedded use. A `base_map` card option
+  selects Esri street/topo/gray/satellite or `osm`.
+- Home marker restyled to match the BOM radar card (teardrop pin).
+- **Settings split clarified.** The integration now collects only the API key
+  and server-side image/cache settings; the card holds the view settings (zoom,
+  frames, base map, location). The duplicated/unused `frames` and default
+  latitude/longitude were removed from the integration.
+
+### Removed
+
+- The hardcoded add-on host/port.
+
+### Migration
+
+- The HACS category changed from a Frontend card to an Integration, so existing
+  installs do not migrate automatically. See the upgrade steps in the README.
+
+## [1.2.1]
+
+- Final release of the standalone card (national radar via the separate add-on).

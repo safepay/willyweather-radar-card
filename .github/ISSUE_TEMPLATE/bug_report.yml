@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug or issue with the integration or card
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened, and what you expected instead
+      placeholder: When I try to...
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: WillyWeather Radar version and Home Assistant version
+      placeholder: "Radar 2.0.0, Home Assistant 2024.12.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: access
+    attributes:
+      label: How are you accessing Home Assistant?
+      options:
+        - Local (http)
+        - Local (https)
+        - Nabu Casa remote
+        - Other reverse proxy
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Home Assistant logs and/or browser console output (F12)
+      render: shell

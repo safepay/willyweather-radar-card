@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WillyWeather Radar",
+        "description": "Enter your WillyWeather API key. Map location, zoom, frame count and base map are set per card in the dashboard.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The API key was rejected by WillyWeather.",
+      "maps_not_authorised": "This WillyWeather account is not authorised for the radar (maps) endpoint. Enable it on your WillyWeather API admin page, then try again.",
+      "cannot_connect": "Could not reach WillyWeather. Check your connection and try again."
+    },
+    "abort": {
+      "single_instance_allowed": "WillyWeather Radar is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Image Quality & Cache",
+        "data": {
+          "upscale": "Upscale images",
+          "smooth": "Smooth (blur) images",
+          "scale_factor": "Upscale factor",
+          "blur_radius": "Blur radius",
+          "cache_duration": "Cache duration (minutes)"
+        }
+      }
+    }
+  }
+}

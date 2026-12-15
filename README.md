@@ -1,93 +1,70 @@
-# WillyWeather Radar Card
+# WillyWeather Radar
 
-Custom Lovelace card for Home Assistant displaying Australian weather radar with automatic animation.
+Home Assistant custom integration that displays animated Australian weather radar, with a bundled Lovelace card. The integration proxies the [WillyWeather](https://www.willyweather.com.au/) API from inside Home Assistant, so your API key stays server-side and the card works locally, over HTTPS, and via Nabu Casa remote.
+
+This repo replaces the previous two-part setup (a separate add-on plus a standalone card). See [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) for the full plan.
 
 ## Features
 
-- 🗺️ Auto-centers on Home Assistant home zone
-- 🎬 Auto-animates latest 5 radar frames
-- 🔄 Updates radar as you pan/zoom
-- 📍 Works with Home Assistant Sections layouts
-- ⚡ No controls needed - just works
+- 🗺️ Auto-centers on your Home Assistant home zone
+- 🎬 Auto-animates the latest radar frames
+- 🔐 API key kept server-side; no hardcoded host or port
+- 🌐 Works locally, over HTTPS, and via Nabu Casa remote
+- 📦 Card is auto-registered — no manual Lovelace resource step
 
-## Prerequisites
+## Requirements
 
-Install and configure the [WillyWeather Radar Add-on](https://github.com/safepay/willyweather-radar-addon)
+- Home Assistant 2024.11 or newer
+- A [WillyWeather API key](https://www.willyweather.com.au/info/api.html)
 
-## Installation
+## Installation (HACS)
 
-### HACS
+1. In HACS, add this repository as a custom repository with category **Integration**.
+2. Install **WillyWeather Radar** and restart Home Assistant.
+3. Go to **Settings → Devices & Services → Add Integration**, search for **WillyWeather Radar**, and enter your API key.
 
-1. Add custom repository: `https://github.com/safepay/willyweather-radar-card`
-2. Install "WillyWeather Radar Card"
-3. Restart Home Assistant
+## Upgrading from the card + add-on
 
-### Manual
+The old setup shipped a Lovelace **card** (HACS "Frontend" category) and a separate **add-on**. This repo is now an **integration**. Because the HACS category changed, HACS will not migrate the old install automatically:
 
-1. Download `willyweather-radar-card.js`
-2. Copy to `config/www/willyweather-radar-card.js`
-3. Add resource:
-   - Settings → Dashboards → Resources → Add Resource
-   - URL: `/local/willyweather-radar-card.js`
-   - Type: JavaScript Module
-4. Restart Home Assistant
+1. Remove the old WillyWeather Radar **card** from HACS and delete its Lovelace resource (**Settings → Dashboards → Resources**).
+2. Stop and uninstall the old **WillyWeather Radar add-on**.
+3. Install this integration as above. The card registers itself, so your existing `type: custom:willyweather-radar-card` dashboard entries keep working.
 
-## Usage
+## Card usage
 
-### Basic (uses your home zone location)
+Add a card to any dashboard:
 
 ```yaml
 type: custom:willyweather-radar-card
 ```
 
-### Custom Configuration
+### Card options (what you see)
 
-```yaml
-type: custom:willyweather-radar-card
-zoom: 10              # Default: 10 (1-15)
-height: 400           # Default: 400 (pixels)
-addon_slug: willyweather_radar  # Default
-```
-
-### In Sections Layout
-
-```yaml
-type: custom:willyweather-radar-card
-zoom: 11
-height: 500
-```
-
-## How It Works
-
-1. Automatically finds your home zone coordinates
-2. Loads latest 5 radar frames from addon
-3. Cycles through frames every 800ms
-4. Updates when you pan/zoom the map
-5. Refreshes data every 5 minutes
-
-## Configuration Options
+Set per card in the dashboard — these control the view:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `zoom` | number | 10 | Initial zoom level (1-15) |
-| `height` | number | 400 | Map height in pixels |
-| `addon_slug` | string | willyweather_radar | Addon slug |
+| `zoom` | number | 8 | Initial zoom level (1–15) |
+| `frames` | number | 5 | Radar frames to animate (1–10) |
+| `base_map` | string | `esri` | Base map: `esri`, `esri_topo`, `esri_gray`, `satellite`, or `osm` |
+| `latitude` | number | home zone | Optional map centre latitude |
+| `longitude` | number | home zone | Optional map centre longitude |
 
-## Troubleshooting
+The default base map is Esri (keyless, embed-friendly); `osm` is offered for networks that allow OpenStreetMap's tile servers.
 
-**Card not showing:**
-- Verify addon is running
-- Check browser console (F12) for errors
-- Clear browser cache
+### Integration options (server-side)
 
-**No radar data:**
-- Check addon logs
-- Verify API key configured in addon
-- Ensure coordinates are in Australia
+Set once in the integration's **Configure** dialog — these control how frames are fetched and processed, and apply to every card: image upscaling and smoothing (`upscale`, `smooth`, `scale_factor`, `blur_radius`) and server cache duration (`cache_duration`).
 
-**Map not loading:**
-- Check internet connection (needs OpenStreetMap)
-- Clear browser cache
+## How it works
+
+The integration registers two authenticated endpoints:
+
+- `GET /api/willyweather_radar/timestamps` — recent radar frame timestamps
+- `GET /api/willyweather_radar/frame` — a processed PNG frame with `X-Radar-Bounds-*` headers
+
+The card fetches both with your Home Assistant auth token, so they resolve over any session. Milestone 1 serves the national radar (matching the previous add-on). The interactive regional-radar zoom pyramid is planned for Milestone 2.
 
 ## License
 
@@ -98,7 +75,3 @@ MIT License
 - Weather data: [WillyWeather](https://www.willyweather.com.au/)
 - Map tiles: [OpenStreetMap](https://www.openstreetmap.org/)
 - Built with [Leaflet.js](https://leafletjs.com/)
-
-## Related
-
-- [WillyWeather Radar Add-on](https://github.com/safepay/willyweather-radar-addon)

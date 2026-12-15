@@ -1,0 +1,3 @@
+pytest-homeassistant-custom-component==0.13.316
+# Provides hass_frontend so the integration's `frontend` dependency sets up in tests.
+home-assistant-frontend==20251105.0

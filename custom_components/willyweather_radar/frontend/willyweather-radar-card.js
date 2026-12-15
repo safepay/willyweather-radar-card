@@ -4,6 +4,16 @@
 
 import { LitElement, html, css } from "https://unpkg.com/lit@3.1.0/index.js?module";
 
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+// Esri basemaps are keyless and allow embedding; OSM blocks most embedded use.
+const BASE_MAPS = {
+  esri: { url: `${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  esri_topo: { url: `${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  esri_gray: { url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 16 },
+  satellite: { url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: "Tiles © Esri", maxZoom: 19 },
+  osm: { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "© OpenStreetMap contributors", subdomains: "abc", maxZoom: 19 },
+};
+
 class WillyWeatherRadarCard extends LitElement {
   constructor() {
     super();
@@ -19,7 +29,8 @@ class WillyWeatherRadarCard extends LitElement {
   static getStubConfig() {
     return {
       zoom: 8,
-      frames: 5,  // Changed from 7 to 5
+      frames: 5,
+      base_map: 'esri',
       latitude: null,
       longitude: null
     };
@@ -62,6 +73,7 @@ class WillyWeatherRadarCard extends LitElement {
       ...config,  // Spread first to get all values
       zoom: config.zoom || 8,  // Then apply defaults only if missing
       frames: config.frames || 5,
+      base_map: config.base_map || 'esri',
       latitude: config.latitude !== undefined ? config.latitude : null,
       longitude: config.longitude !== undefined ? config.longitude : null
     };
@@ -156,9 +168,13 @@ class WillyWeatherRadarCard extends LitElement {
       }
 
       .home-marker {
-        color: #1976D2;
-        font-size: 24px;
-        text-shadow: 0 0 3px white, 0 0 6px white;
+        width: 18px;
+        height: 18px;
+        border-radius: 50% 50% 50% 0;
+        background: var(--primary-color, #03a9f4);
+        border: 2px solid #fff;
+        transform: rotate(-45deg);
+        box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
       }
     `;
   }
@@ -380,17 +396,17 @@ class WillyWeatherRadarCard extends LitElement {
   
     // Only add tiles and markers if we actually created a new map
     if (this._map && !this._map._container._leaflet_map) {
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap',
-        maxZoom: 19
-      }).addTo(this._map);
+      const base = BASE_MAPS[this.config.base_map] || BASE_MAPS.esri;
+      const tileOpts = { attribution: base.attribution, maxZoom: base.maxZoom };
+      if (base.subdomains) tileOpts.subdomains = base.subdomains;
+      L.tileLayer(base.url, tileOpts).addTo(this._map);
   
       // Add home marker
       const homeIcon = L.divIcon({
-        html: '<div class="home-marker">🏠</div>',
-        className: 'home-marker-container',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        html: '<div class="home-marker"></div>',
+        className: '',
+        iconSize: [18, 18],
+        iconAnchor: [9, 18]
       });
   
       this._homeMarker = L.marker([lat, lng], { 
@@ -553,9 +569,9 @@ class WillyWeatherRadarCard extends LitElement {
   
       console.log(`Loading timestamps: center=(${this._lockedCenter.lat.toFixed(4)}, ${this._lockedCenter.lng.toFixed(4)}), zoom=${this._lockedZoom}`);
   
-      const url = this._getAddonUrl(`/api/timestamps?lat=${this._lockedCenter.lat}&lng=${this._lockedCenter.lng}&zoom=${this._lockedZoom}`);
-      const response = await fetch(url, { 
-        signal: this._abortController.signal  // Add abort signal
+      const url = `/api/willyweather_radar/timestamps?lat=${this._lockedCenter.lat}&lng=${this._lockedCenter.lng}&zoom=${this._lockedZoom}&limit=${this.config.frames}`;
+      const response = await this._authFetch(url, {
+        signal: this._abortController.signal
       });
       
       if (!response.ok) throw new Error('Failed to load timestamps');
@@ -599,11 +615,9 @@ class WillyWeatherRadarCard extends LitElement {
     const framePromises = this._timestamps.map(async (timestamp, index) => {
       try {
         const timestampParam = `&timestamp=${encodeURIComponent(timestamp)}`;
-        const url = this._getAddonUrl(`/api/radar?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`);
+        const url = `/api/willyweather_radar/frame?lat=${center.lat}&lng=${center.lng}&zoom=${zoom}${timestampParam}`;
 
-        console.log(`Preloading frame ${index + 1}/${this._timestamps.length}: ${timestamp}`);
-
-        const response = await fetch(url);
+        const response = await this._authFetch(url);
         if (!response.ok) {
           console.error(`Failed to preload frame ${index}:`, response.status);
           return null;
@@ -705,9 +719,16 @@ class WillyWeatherRadarCard extends LitElement {
     }
   }
   
-    _getAddonUrl(path) {
-    // Use direct port access
-    return `http://homeassistant.local:8099${path}`;
+  async _authFetch(path, options = {}) {
+    const auth = this.hass?.auth;
+    if (auth?.expired) {
+      await auth.refreshAccessToken();
+    }
+    const headers = { ...(options.headers || {}) };
+    if (auth?.accessToken) {
+      headers.authorization = `Bearer ${auth.accessToken}`;
+    }
+    return fetch(path, { ...options, headers });
   }
 
   _formatTimestamp(timestamp) {
@@ -808,6 +829,16 @@ class WillyWeatherRadarCardEditor extends LitElement {
       ha-textfield {
         width: 100%;
       }
+
+      .base-map-select {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--divider-color, #e0e0e0);
+        border-radius: 4px;
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color);
+        font-size: 14px;
+      }
     `;
   }
 
@@ -842,7 +873,24 @@ class WillyWeatherRadarCardEditor extends LitElement {
           .configValue=${"frames"}
         ></ha-textfield>
       </div>
-      
+
+      <div class="option">
+        <label>Base Map</label>
+        <div class="description">Background map style</div>
+        <select
+          class="base-map-select"
+          .value=${this.config.base_map || 'esri'}
+          .configValue=${"base_map"}
+          @change=${this._valueChanged}
+        >
+          <option value="esri">Streets (Esri)</option>
+          <option value="esri_topo">Topographic (Esri)</option>
+          <option value="esri_gray">Light Gray (Esri)</option>
+          <option value="satellite">Satellite (Esri)</option>
+          <option value="osm">OpenStreetMap</option>
+        </select>
+      </div>
+
       <div class="option">
         <label>Latitude (Optional)</label>
         <div class="description">Leave empty to use Home location</div>
@@ -916,4 +964,4 @@ window.customCards.push({
   description: "Australian weather radar with auto-animation"
 });
 
-console.info("%c WILLYWEATHER-RADAR-CARD %c 1.2.1 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
+console.info("%c WILLYWEATHER-RADAR-CARD %c 2.0.0 ", "color: white; background: #1976D2; font-weight: 700;", "color: white; background: #424242;");
