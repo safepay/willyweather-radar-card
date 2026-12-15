@@ -826,9 +826,18 @@ class WillyWeatherRadarCardEditor extends LitElement {
         margin-bottom: 8px;
       }
 
-      ha-textfield,
-      ha-select {
+      ha-textfield {
         width: 100%;
+      }
+
+      .base-map-select {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--divider-color, #e0e0e0);
+        border-radius: 4px;
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color);
+        font-size: 14px;
       }
     `;
   }
@@ -868,20 +877,18 @@ class WillyWeatherRadarCardEditor extends LitElement {
       <div class="option">
         <label>Base Map</label>
         <div class="description">Background map style</div>
-        <ha-select
-          naturalMenuWidth
-          fixedMenuPosition
+        <select
+          class="base-map-select"
           .value=${this.config.base_map || 'esri'}
           .configValue=${"base_map"}
-          @selected=${this._valueChanged}
-          @closed=${(e) => e.stopPropagation()}
+          @change=${this._valueChanged}
         >
-          <mwc-list-item value="esri">Streets (Esri)</mwc-list-item>
-          <mwc-list-item value="esri_topo">Topographic (Esri)</mwc-list-item>
-          <mwc-list-item value="esri_gray">Light Gray (Esri)</mwc-list-item>
-          <mwc-list-item value="satellite">Satellite (Esri)</mwc-list-item>
-          <mwc-list-item value="osm">OpenStreetMap</mwc-list-item>
-        </ha-select>
+          <option value="esri">Streets (Esri)</option>
+          <option value="esri_topo">Topographic (Esri)</option>
+          <option value="esri_gray">Light Gray (Esri)</option>
+          <option value="satellite">Satellite (Esri)</option>
+          <option value="osm">OpenStreetMap</option>
+        </select>
       </div>
 
       <div class="option">
