@@ -27,7 +27,9 @@ card**, and retire the old repos.
   fetches WillyWeather on demand and picks a `regional-radar` provider by the
   card's zoom level (a resolution "pyramid": national when zoomed out, higher-res
   regional when zoomed in, nearest the viewport centre). Pan anywhere → it fetches
-  that region. Cached server-side. This is net-new work, not a port.
+  that region. Cached server-side. This is net-new work, not a port. The detailed
+  design (and what the regional API actually returns) is in
+  `MILESTONE_2_PLAN.md`.
 - **Target repo: repurpose `willyweather-radar-card`** into the combined
   integration + card (likely renamed `willyweather-radar`). One repo replaces
   two.
